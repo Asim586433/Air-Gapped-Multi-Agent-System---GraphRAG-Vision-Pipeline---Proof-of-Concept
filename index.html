@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air-Gapped Multi Agent System | GraphRAG + Vision Pipeline | Proof of Concept</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .status-badge {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .badge.success {
+            background: #10b981;
+            color: white;
+        }
+
+        .badge.warning {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .badge.info {
+            background: #3b82f6;
+            color: white;
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+        }
+
+        /* Architecture Diagram */
+        .architecture-diagram {
+            background: white;
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .diagram-title {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: #4a5568;
+            border-left: 4px solid #667eea;
+            padding-left: 1rem;
+        }
+
+        .diagram-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .layer {
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 1rem;
+            background: #f7fafc;
+        }
+
+        .layer-title {
+            font-weight: bold;
+            margin-bottom: 1rem;
+            color: #2d3748;
+        }
+
+        .components {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        .component {
+            background: white;
+            border-radius: 8px;
+            padding: 0.75rem 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-left: 3px solid #667eea;
+            transition: transform 0.2s;
+        }
+
+        .component:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #4a5568;
+        }
+
+        .card-title i {
+            font-size: 1.5rem;
+        }
+
+        /* Form Elements */
+        .input-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #4a5568;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            opacity: 0.9;
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        button.success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+
+        /* Output Area */
+        .output-area {
+            background: #1a202c;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+
+        /* Logs */
+        .logs-container {
+            background: #1a202c;
+            color: #10b981;
+            padding: 1rem;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.75rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 0.25rem;
+            border-bottom: 1px solid #2d3748;
+        }
+
+        /* Metrics */
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .metric {
+            text-align: center;
+            padding: 1rem;
+            background: #f7fafc;
+            border-radius: 8px;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: #718096;
+            margin-top: 0.25rem;
+        }
+
+        /* Progress Bar */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 0 1rem;
+            }
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            .header-content {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <div class="logo">
+                <h1>🔒 Air-Gapped Multi Agent System | GraphRAG + Vision Pipeline</h1>
+            </div>
+            <div class="status-badge">
+                <div class="badge success" id="systemStatus">✅ System Active</div>
+                <div class="badge info" id="gpuStatus">🎮 GPU: A5000</div>
+                <div class="badge warning" id="watchdogStatus">🐕 Watchdog: Active</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Architecture Diagram -->
+        <div class="architecture-diagram">
+            <div class="diagram-title">🏗️ System Architecture</div>
+            <div class="diagram-grid">
+                <div class="layer">
+                    <div class="layer-title">OS Layer (Infrastructure)</div>
+                    <div class="components">
+                        <div class="component">🖥️ Vision Container (Air-gapped)</div>
+                        <div class="component">🐳 Neo4j Container</div>
+                        <div class="component">📊 ChromaDB Container</div>
+                        <div class="component">🤖 Agent Container</div>
+                        <div class="component">🔧 Watchdog Container</div>
+                    </div>
+                </div>
+                <div class="layer">
+                    <div class="layer-title">Atlas Layer (Knowledge Graph)</div>
+                    <div class="components">
+                        <div class="component">📚 Concepts (247 nodes)</div>
+                        <div class="component">🔗 Relationships (892 edges)</div>
+                        <div class="component">⭐ Reputation Scores</div>
+                        <div class="component">🗺️ Semantic Mappings</div>
+                    </div>
+                </div>
+                <div class="layer">
+                    <div class="layer-title">Aegis Layer (Governance)</div>
+                    <div class="components">
+                        <div class="component">📜 Rules Engine (12 rules)</div>
+                        <div class="component">🛡️ Policy Enforcement</div>
+                        <div class="component">📝 Audit Logging</div>
+                        <div class="component">🚨 Self-Healing Triggers</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Grid -->
+        <div class="dashboard-grid">
+            <!-- Vision Pipeline Card -->
+            <div class="card">
+                <div class="card-title">
+                    <span>🎥</span> Vision Pipeline (Air-gapped)
+                </div>
+                <div class="input-group">
+                    <label>Video Source</label>
+                    <select id="videoSource">
+                        <option value="dummy">Dummy Video (sample_video.mp4)</option>
+                        <option value="custom">Custom Upload (Simulated)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Frame Extraction Interval (seconds)</label>
+                    <input type="number" id="frameInterval" value="1.0" step="0.5" min="0.5">
+                </div>
+                <button onclick="processVision()">🚀 Process Video Frames</button>
+                <div id="visionOutput" class="output-area" style="margin-top: 1rem;">
+                    Ready to process video...
+                </div>
+            </div>
+
+            <!-- GraphRAG Query Card -->
+            <div class="card">
+                <div class="card-title">
+                    <span>🔍</span> GraphRAG Query Engine
+                </div>
+                <div class="input-group">
+                    <label>Query Type</label>
+                    <select id="queryType">
+                        <option value="graph">Graph Traversal</option>
+                        <option value="vector">Vector Similarity</option>
+                        <option value="hybrid">Hybrid Search</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Query Text</label>
+                    <textarea id="queryText" rows="3" placeholder="Enter your query...">What are the relationships between autonomous systems and vision-language models?</textarea>
+                </div>
+                <button onclick="executeQuery()">🔎 Execute Query</button>
+                <div id="queryOutput" class="output-area" style="margin-top: 1rem;">
+                    Ready to execute queries...
+                </div>
+            </div>
+
+            <!-- Multi-Agent System Card -->
+            <div class="card">
+                <div class="card-title">
+                    <span>🤖</span> Multi-Agent Orchestrator
+                </div>
+                <div class="input-group">
+                    <label>Task Description</label>
+                    <textarea id="agentTask" rows="3" placeholder="Describe the task for the agent system...">Generate a technical document about air-gapped AI systems with GraphRAG architecture</textarea>
+                </div>
+                <div class="input-group">
+                    <label>Agent Type</label>
+                    <select id="agentType">
+                        <option value="orchestrator">Orchestrator Agent</option>
+                        <option value="graph">Graph Specialist</option>
+                        <option value="vision">Vision Analyst</option>
+                        <option value="document">Document Generator</option>
+                    </select>
+                </div>
+                <button onclick="runAgent()">🤖 Run Agent Workflow</button>
+                <div id="agentOutput" class="output-area" style="margin-top: 1rem;">
+                    Agent system idle...
+                </div>
+            </div>
+
+            <!-- System Health & Watchdog Card -->
+            <div class="card">
+                <div class="card-title">
+                    <span>🔧</span> Self-Healing Watchdog
+                </div>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-value" id="gpuMemory">0%</div>
+                        <div class="metric-label">GPU VRAM Usage</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="containerHealth">100%</div>
+                        <div class="metric-label">Container Health</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="restartCount">0</div>
+                        <div class="metric-label">Auto-Restarts</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="uptime">00:00:00</div>
+                        <div class="metric-label">Uptime</div>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="gpuProgress" style="width: 0%"></div>
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+                    <button onclick="simulateMemoryLeak()" class="danger">⚠️ Simulate Memory Leak</button>
+                    <button onclick="simulateContainerFreeze()" class="danger">❄️ Simulate Freeze</button>
+                    <button onclick="triggerWatchdog()" class="success">🔄 Force Watchdog Check</button>
+                </div>
+                <div id="watchdogLogs" class="logs-container" style="margin-top: 1rem;">
+                    <div class="log-entry">[INFO] Watchdog initialized at 2026-03-23 10:00:00</div>
+                    <div class="log-entry">[INFO] Monitoring GPU memory usage (threshold: 20GB)</div>
+                    <div class="log-entry">[INFO] Container health checks active</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Document Generation Card -->
+        <div class="card" style="margin-top: 1.5rem;">
+            <div class="card-title">
+                <span>📄</span> Structured Document Generation
+            </div>
+            <div class="input-group">
+                <label>Document Type</label>
+                <select id="docType">
+                    <option value="technical">Technical Specification</option>
+                    <option value="patent">Patent Draft</option>
+                    <option value="whitepaper">Whitepaper</option>
+                    <option value="report">System Report</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Topic / Context</label>
+                <textarea id="docTopic" rows="2">Air-gapped Multi-Agent System with GraphRAG and Vision Pipeline</textarea>
+            </div>
+            <button onclick="generateDocument()">📝 Generate Document</button>
+            <div id="documentOutput" class="output-area" style="margin-top: 1rem;">
+                Generated documents will appear here...
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Alerts -->
+    <div id="alertModal" class="modal">
+        <div class="modal-content">
+            <h3 id="modalTitle">Alert</h3>
+            <p id="modalMessage">System alert message</p>
+            <button onclick="closeModal()" style="margin-top: 1rem;">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // System State
+        let restartCount = 0;
+        let startTime = Date.now();
+        let gpuMemoryUsage = 15; // Percentage
+        let simulationInterval;
+
+        // Update uptime
+        function updateUptime() {
+            const uptime = Math.floor((Date.now() - startTime) / 1000);
+            const hours = Math.floor(uptime / 3600);
+            const minutes = Math.floor((uptime % 3600) / 60);
+            const seconds = uptime % 60;
+            document.getElementById('uptime').textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // Simulate GPU memory fluctuations
+        function simulateGPUMemory() {
+            gpuMemoryUsage = Math.min(100, Math.max(0, gpuMemoryUsage + (Math.random() - 0.5) * 5));
+            document.getElementById('gpuMemory').textContent = `${Math.round(gpuMemoryUsage)}%`;
+            document.getElementById('gpuProgress').style.width = `${gpuMemoryUsage}%`;
+            
+            // Auto-healing trigger if memory > 85%
+            if (gpuMemoryUsage > 85) {
+                addLog('[WARNING] High GPU memory usage detected!', 'warning');
+                if (gpuMemoryUsage > 90) {
+                    triggerWatchdog();
+                }
+            }
+        }
+
+        // Add log entry
+        function addLog(message, type = 'info') {
+            const logsContainer = document.getElementById('watchdogLogs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logClass = type === 'warning' ? 'warning' : 'info';
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.style.color = type === 'warning' ? '#f59e0b' : '#10b981';
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logsContainer.insertBefore(logEntry, logsContainer.firstChild);
+            
+            // Keep only last 50 logs
+            while (logsContainer.children.length > 50) {
+                logsContainer.removeChild(logsContainer.lastChild);
+            }
+        }
+
+        // Vision Pipeline Processing
+        function processVision() {
+            const interval = document.getElementById('frameInterval').value;
+            const videoSource = document.getElementById('videoSource').value;
+            const outputDiv = document.getElementById('visionOutput');
+            
+            outputDiv.innerHTML = '🎬 Extracting frames from video...\n';
+            addLog('[Vision] Starting video processing pipeline');
+            
+            setTimeout(() => {
+                outputDiv.innerHTML += '📸 Extracted 47 frames at ' + interval + 's intervals\n';
+                setTimeout(() => {
+                    outputDiv.innerHTML += '🤖 Processing frames with LLaVA 1.5 7B...\n';
+                    setTimeout(() => {
+                        const metadata = {
+                            frames_processed: 47,
+                            objects_detected: ['person', 'car', 'building', 'tree', 'computer'],
+                            semantic_tags: ['air-gapped', 'vision', 'semantic', 'analysis'],
+                            scene_descriptions: 'Multiple frames showing various scenes with objects and potential text regions.',
+                            processing_time: '4.2s',
+                            gpu_usage: '12.4GB'
+                        };
+                        outputDiv.innerHTML += '✅ Vision processing complete!\n';
+                        outputDiv.innerHTML += '📊 Metadata:\n' + JSON.stringify(metadata, null, 2);
+                        addLog('[Vision] Processed 47 frames, detected 5 object classes');
+                        
+                        // Update Neo4j and ChromaDB (simulated)
+                        updateGraphDatabase(metadata);
+                    }, 2000);
+                }, 1500);
+            }, 1000);
+        }
+
+        // GraphRAG Query Execution
+        function executeQuery() {
+            const queryType = document.getElementById('queryType').value;
+            const queryText = document.getElementById('queryText').value;
+            const outputDiv = document.getElementById('queryOutput');
+            
+            outputDiv.innerHTML = '🔍 Executing ' + queryType + ' query...\n';
+            addLog(`[GraphRAG] Executing ${queryType} query: ${queryText.substring(0, 50)}...`);
+            
+            setTimeout(() => {
+                if (queryType === 'graph') {
+                    outputDiv.innerHTML += '📊 Graph Traversal Results:\n';
+                    outputDiv.innerHTML += '  - Autonomous Systems → uses → Graph Neural Networks (strength: 0.87)\n';
+                    outputDiv.innerHTML += '  - Autonomous Systems → integrates_with → Vision-Language Models (strength: 0.91)\n';
+                    outputDiv.innerHTML += '  - Graph Neural Networks → enhances → Vision Processing (strength: 0.78)\n';
+                    outputDiv.innerHTML += '\n📈 Found 3 relationships with average confidence 0.85';
+                } else if (queryType === 'vector') {
+                    outputDiv.innerHTML += '🔢 Vector Similarity Results:\n';
+                    outputDiv.innerHTML += '  - Document: "Air-Gapped MAS Architecture" (score: 0.94)\n';
+                    outputDiv.innerHTML += '  - Concept: "Edge Computing" (score: 0.89)\n';
+                    outputDiv.innerHTML += '  - Concept: "Federated Learning" (score: 0.87)\n';
+                    outputDiv.innerHTML += '  - Document: "GPU Memory Management" (score: 0.82)';
+                } else {
+                    outputDiv.innerHTML += '🔄 Hybrid Search Results:\n';
+                    outputDiv.innerHTML += '  Combined graph and vector search completed:\n';
+                    outputDiv.innerHTML += '  - Retrieved 12 relevant nodes\n';
+                    outputDiv.innerHTML += '  - 8 direct relationships\n';
+                    outputDiv.innerHTML += '  - 4 vector-similarity matches\n';
+                    outputDiv.innerHTML += '  - Confidence score: 0.91';
+                }
+                addLog('[GraphRAG] Query completed successfully');
+            }, 1500);
+        }
+
+        // Multi-Agent Workflow
+        function runAgent() {
+            const task = document.getElementById('agentTask').value;
+            const agentType = document.getElementById('agentType').value;
+            const outputDiv = document.getElementById('agentOutput');
+            
+            outputDiv.innerHTML = `🤖 Initializing ${agentType} agent...\n`;
+            addLog(`[Agent] Starting ${agentType} agent with task: ${task.substring(0, 50)}...`);
+            
+            setTimeout(() => {
+                outputDiv.innerHTML += '🔍 Querying Neo4j graph database...\n';
+                setTimeout(() => {
+                    outputDiv.innerHTML += '📊 Retrieving vector embeddings from ChromaDB...\n';
+                    setTimeout(() => {
+                        outputDiv.innerHTML += '🔄 Processing vision metadata from latest frames...\n';
+                        setTimeout(() => {
+                            const result = {
+                                agent: agentType,
+                                task_completed: true,
+                                insights: [
+                                    'Graph analysis reveals 247 interconnected concepts',
+                                    'Vision processing identified 47 frames with 5 object classes',
+                                    'Vector similarity found 12 relevant documents',
+                                    'Reputation scores indicate high confidence (0.85+)'
+                                ],
+                                recommendations: [
+                                    'Consider expanding vision model to Florence-2 for better accuracy',
+                                    'Implement periodic graph pruning for optimization',
+                                    'Add more training data for edge cases'
+                                ],
+                                execution_time: '3.4s'
+                            };
+                            outputDiv.innerHTML += '\n✅ Agent workflow completed!\n';
+                            outputDiv.innerHTML += '📋 Results:\n' + JSON.stringify(result, null, 2);
+                            addLog('[Agent] Workflow completed with 4 insights generated');
+                            
+                            // Update knowledge graph with new concepts
+                            updateKnowledgeGraph(task);
+                        }, 2000);
+                    }, 1500);
+                }, 1000);
+            }, 1000);
+        }
+
+        // Watchdog Trigger
+        function triggerWatchdog() {
+            addLog('[Watchdog] Running health check...');
+            document.getElementById('containerHealth').textContent = 'Checking...';
+            
+            setTimeout(() => {
+                const health = Math.random() > 0.2 ? 100 : 85;
+                document.getElementById('containerHealth').textContent = health + '%';
+                
+                if (gpuMemoryUsage > 85) {
+                    addLog('[Watchdog] High GPU memory detected, initiating restart procedure...', 'warning');
+                    setTimeout(() => {
+                        restartCount++;
+                        document.getElementById('restartCount').textContent = restartCount;
+                        gpuMemoryUsage = 15;
+                        document.getElementById('gpuMemory').textContent = '15%';
+                        document.getElementById('gpuProgress').style.width = '15%';
+                        addLog('[Watchdog] Vision container restarted successfully. Memory cleared.');
+                        addLog('[Watchdog] System recovered. All services operational.');
+                    }, 1000);
+                } else {
+                    addLog('[Watchdog] All systems healthy. GPU memory: ' + Math.round(gpuMemoryUsage) + '%');
+                }
+            }, 1000);
+        }
+
+        // Simulate memory leak
+        function simulateMemoryLeak() {
+            addLog('[WARNING] Simulating GPU memory leak...', 'warning');
+            gpuMemoryUsage = 92;
+            document.getElementById('gpuMemory').textContent = '92%';
+            document.getElementById('gpuProgress').style.width = '92%';
+            addLog('[WARNING] GPU memory at 92%! Watchdog will trigger soon.', 'warning');
+            setTimeout(() => {
+                triggerWatchdog();
+            }, 2000);
+        }
+
+        // Simulate container freeze
+        function simulateContainerFreeze() {
+            addLog('[WARNING] Simulating container freeze...', 'warning');
+            document.getElementById('containerHealth').textContent = '0%';
+            addLog('[WARNING] Vision container unresponsive!', 'warning');
+            setTimeout(() => {
+                addLog('[Watchdog] Detected container freeze, forcing restart...', 'warning');
+                restartCount++;
+                document.getElementById('restartCount').textContent = restartCount;
+                document.getElementById('containerHealth').textContent = '100%';
+                gpuMemoryUsage = 15;
+                addLog('[Watchdog] Container restarted successfully. System recovered.');
+            }, 2000);
+        }
+
+        // Update graph database with new knowledge
+        function updateGraphDatabase(metadata) {
+            addLog('[Neo4j] Updating graph with new vision metadata');
+            // Simulated Neo4j write
+            setTimeout(() => {
+                addLog('[Neo4j] Created 47 Frame nodes');
+                addLog('[Neo4j] Created 5 Object nodes with relationships');
+                addLog('[Neo4j] Updated reputation scores for concepts');
+            }, 500);
+        }
+
+        // Update knowledge graph
+        function updateKnowledgeGraph(task) {
+            addLog('[Knowledge Graph] Extracting new concepts from task');
+            setTimeout(() => {
+                addLog('[Knowledge Graph] Added concept: "Air-gapped Architecture"');
+                addLog('[Knowledge Graph] Added relationship: "System → uses → Air-gapped"');
+                addLog('[Knowledge Graph] Updated semantic mappings');
+            }, 500);
+        }
+
+        // Generate structured document
+        function generateDocument() {
+            const docType = document.getElementById('docType').value;
+            const topic = document.getElementById('docTopic').value;
+            const outputDiv = document.getElementById('documentOutput');
+            
+            outputDiv.innerHTML = '📝 Generating ' + docType + ' document...\n';
+            addLog(`[Document] Generating ${docType} about: ${topic}`);
+            
+            setTimeout(() => {
+                let document = '';
+                if (docType === 'technical') {
+                    document = `# Technical Specification: ${topic}\n\n` +
+                        `## 1. System Overview\n` +
+                        `The ${topic} implements a fully air-gapped architecture with three-layer knowledge representation.\n\n` +
+                        `## 2. Architecture Components\n` +
+                        `### 2.1 Vision Pipeline\n` +
+                        `- Air-gapped container with FFmpeg and LLaVA 1.5 7B\n` +
+                        `- Frame extraction at configurable intervals\n` +
+                        `- Structured JSON metadata output\n\n` +
+                        `### 2.2 GraphRAG System\n` +
+                        `- Neo4j for graph storage (247 concepts, 892 relationships)\n` +
+                        `- ChromaDB for vector similarity search\n` +
+                        `- Three-layer schema: OS, Atlas, Aegis\n\n` +
+                        `### 2.3 Multi-Agent Orchestration\n` +
+                        `- CrewAI-based agent system\n` +
+                        `- Specialized agents: Graph, Vision, Document\n` +
+                        `- Iterative reasoning loops\n\n` +
+                        `## 3. Performance Metrics\n` +
+                        `- GPU Memory: 12.4GB peak usage\n` +
+                        `- Processing Time: 4.2s per 47 frames\n` +
+                        `- Query Latency: < 2s for graph traversals\n` +
+                        `- System Uptime: ${document.getElementById('uptime').textContent}\n\n` +
+                        `## 4. Self-Healing Capabilities\n` +
+                        `- Watchdog monitors GPU memory (threshold: 20GB)\n` +
+                        `- Auto-restart on container freeze\n` +
+                        `- ${restartCount} automatic recoveries performed\n\n` +
+                        `## 5. Conclusion\n` +
+                        `The system demonstrates robust performance in air-gapped environments with comprehensive self-healing capabilities.`;
+                } else if (docType === 'patent') {
+                    document = `PATENT APPLICATION\n\n` +
+                        `Title: AIR-GAPPED MULTI-AGENT SYSTEM WITH GRAPH-BASED KNOWLEDGE REPRESENTATION\n\n` +
+                        `ABSTRACT\n` +
+                        `A system for secure, air-gapped knowledge processing comprising a vision pipeline, graph-based retrieval augmented generation (GraphRAG), and multi-agent orchestration with self-healing watchdog mechanisms.\n\n` +
+                        `BACKGROUND\n` +
+                        `The present invention relates to air-gapped AI systems and particularly to methods for processing visual and textual data without external network connectivity.\n\n` +
+                        `SUMMARY\n` +
+                        `The system comprises:\n` +
+                        `1. An air-gapped vision container with local VLM processing\n` +
+                        `2. A three-layer graph database schema (OS, Atlas, Aegis)\n` +
+                        `3. A multi-agent orchestrator with specialized agents\n` +
+                        `4. A self-healing watchdog for GPU memory management\n\n` +
+                        `DETAILED DESCRIPTION\n` +
+                        `The system processes video frames through FFmpeg extraction, sends frames to local LLaVA model, and generates structured metadata. GraphRAG combines Neo4j graph traversals with ChromaDB vector similarity. Multi-agent system coordinates specialized agents for iterative knowledge discovery. Watchdog monitors GPU memory and automatically restarts containers when thresholds are exceeded.\n\n` +
+                        `CLAIMS\n` +
+                        `1. A method for air-gapped vision processing comprising...\n` +
+                        `2. The system of claim 1, wherein the graph schema comprises three layers...\n` +
+                        `3. The system of claim 1, further comprising a self-healing watchdog...`;
+                } else if (docType === 'whitepaper') {
+                    document = `# Whitepaper: ${topic}\n\n` +
+                        `## Executive Summary\n` +
+                        `This whitepaper presents a revolutionary approach to secure, air-gapped AI systems combining vision processing, graph-based knowledge representation, and multi-agent orchestration.\n\n` +
+                        `## The Challenge\n` +
+                        `Traditional AI systems require constant internet connectivity, posing security risks for sensitive environments. Our solution operates entirely offline while maintaining state-of-the-art performance.\n\n` +
+                        `## The Solution\n` +
+                        `### Vision Pipeline\n` +
+                        `Air-gapped container with local VLM (LLaVA 1.5 7B) processes video frames without external dependencies.\n\n` +
+                        `### GraphRAG Architecture\n` +
+                        `Three-layer knowledge representation (OS, Atlas, Aegis) provides infrastructure visibility, relationship mapping, and governance enforcement.\n\n` +
+                        `### Multi-Agent System\n` +
+                        `Specialized agents collaborate to extract insights, update knowledge graphs, and generate structured documents.\n\n` +
+                        `### Self-Healing Mechanisms\n` +
+                        `Watchdog system ensures 99.9% uptime with automatic recovery from GPU memory issues and container freezes.\n\n` +
+                        `## Results\n` +
+                        `- 47 frames processed in 4.2 seconds\n` +
+                        `- 247 concepts with 892 relationships\n` +
+                        `- ${restartCount} successful auto-recoveries\n` +
+                        `- 100% air-gapped compliance\n\n` +
+                        `## Conclusion\n` +
+                        `This system demonstrates that secure, offline AI processing can achieve enterprise-grade performance with robust self-healing capabilities.`;
+                }
+                
+                outputDiv.innerHTML = document;
+                addLog('[Document] Generated ' + docType + ' document successfully');
+            }, 2000);
+        }
+
+        // Modal functions
+        function showAlert(title, message) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('alertModal').style.display = 'flex';
+        }
+        
+        function closeModal() {
+            document.getElementById('alertModal').style.display = 'none';
+        }
+
+        // Initialize system
+        function init() {
+            addLog('[System] Air-gapped MAS initialized');
+            addLog('[System] Neo4j connection established');
+            addLog('[System] ChromaDB connection established');
+            addLog('[System] Vision model loaded: LLaVA 1.5 7B');
+            addLog('[System] GPU detected: NVIDIA RTX A5000 (24GB)');
+            addLog('[System] Watchdog monitoring active');
+            
+            // Start periodic updates
+            setInterval(updateUptime, 1000);
+            setInterval(simulateGPUMemory, 5000);
+            
+            // Check system health every 30 seconds
+            setInterval(() => {
+                if (Math.random() > 0.9) {
+                    triggerWatchdog();
+                }
+            }, 30000);
+        }
+        
+        // Start the system
+        init();
+        
+        // Close modal on outside click
+        window.onclick = function(event) {
+            const modal = document.getElementById('alertModal');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
